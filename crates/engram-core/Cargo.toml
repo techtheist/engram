@@ -24,7 +24,7 @@ sqlite-vec = "0.1.9"
 # History layer at-rest sealing (0.8.4): zstd-then-XChaCha20-Poly1305 over
 # message bodies/titles, key in the OS keystore (file fallback for headless).
 zstd = "0.13.6"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 base64 = "0.22"
 # Blind keyword index over sealed stores (0.9.0): BM25 terms are keyed
