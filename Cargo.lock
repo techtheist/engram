@@ -983,7 +983,7 @@ dependencies = [
  "engram-mcp",
  "notify",
  "serde_json",
- "sha2 0.10.9",
+ "sha2",
  "tokio",
  "tower",
  "tracing",
@@ -1007,7 +1007,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "sha2",
  "sqlite-vec",
  "tepin-core",
  "tepindb",
@@ -1024,7 +1024,7 @@ dependencies = [
  "engram-core",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "sha2",
  "ureq 2.12.1",
 ]
 
@@ -3113,7 +3113,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
- "sha2 0.11.3",
+ "sha2",
  "sse-stream",
  "thiserror",
  "tokio",
@@ -3194,7 +3194,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "mime_guess",
- "sha2 0.11.3",
+ "sha2",
  "walkdir",
 ]
 
@@ -3430,17 +3430,6 @@ dependencies = [
  "itoa",
  "ryu",
  "serde",
-]
-
-[[package]]
-name = "sha2"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "digest 0.10.7",
 ]
 
 [[package]]

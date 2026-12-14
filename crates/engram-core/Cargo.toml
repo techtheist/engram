@@ -31,7 +31,7 @@ base64 = "0.22"
 # HMAC-SHA256 digests, so ranking is bit-identical to plaintext while the
 # index leaks no vocabulary.
 hmac = "0.12"
-sha2 = "0.10"
+sha2 = "0.11"
 fastembed = { version = "5.17.3", optional = true }
 # The NLI layer runs on the same ONNX/tokenizer stack fastembed already
 # links — versions pinned to fastembed 5.17.3's own, so one runtime is built.
