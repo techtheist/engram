@@ -74,11 +74,9 @@ impl Setup {
             );
         }
         if !self.mcp_only {
-            // Project-scope skills (.codex/skills, SKILL.md format) and the
-            // SessionStart brief hook — Codex injects hook context only via
-            // the hookSpecificOutput JSON envelope, same contract as Devin.
+            // Use a command for SessionStart even when MCP has not connected yet.
             self.install_skills(".codex/skills", "codex")?;
-            self.install_codex_brief_hook()?;
+            self.install_codex_hooks()?;
         }
         self.write_instructions("AGENTS.md")
     }

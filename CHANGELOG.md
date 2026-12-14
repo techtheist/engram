@@ -5,8 +5,13 @@ body of its GitHub Release (draft-release.yml lifts it automatically).
 
 ## v0.11.3
 
-### Codex session history
+### Codex recall and session history
 
+- Engram restores the project brief after compaction, on fork and on clear
+  as well as at startup and resume. Native MCP hooks surface notes linked
+  to files in common shell reads and patches. Run
+  `engram-alpha setup --cli codex` again, review the new hooks in Codex
+  and reconnect the MCP server. `engram-alpha doctor` checks the wiring.
 - Engram skips Codex's automated approval reviews, including follow-up
   prompts and reviewer replies. Quoting a review in a normal conversation
   still works. Previously imported sessions remain until you remove them

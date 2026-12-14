@@ -52,9 +52,6 @@ pub struct AppState {
     /// trigger. Only the core daemon sets this; without it the census and
     /// `/shutdown` routes answer 404.
     pub(crate) runtime: Option<Arc<CoreRuntime>>,
-    /// Per-session already-injected node ids for /refs/match — the ambient
-    /// hook's dedupe memory (bounded; evicted wholesale when it grows).
-    pub(crate) refs_seen: Mutex<HashMap<String, std::collections::HashSet<String>>>,
     /// Running encrypt/decrypt migrations, keyed `{project}:{target}`
     /// — the poll target behind the pane's progress loader.
     pub(crate) enc_jobs: Arc<Mutex<HashMap<String, EncJob>>>,
@@ -405,7 +402,6 @@ impl AppState {
             model_admin: None,
             skill_admin: None,
             runtime: None,
-            refs_seen: Mutex::new(HashMap::new()),
             enc_jobs: Arc::default(),
             upkept: Mutex::default(),
         }

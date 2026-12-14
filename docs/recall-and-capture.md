@@ -235,6 +235,27 @@ arrives *because you touched the file*, no matter what anyone searched for.
 The noise controls live server-side: only current, non-stale nodes, ranked by
 trust, capped per read, and never the same node twice in one session.
 
+### Codex file recall
+
+With [Codex hooks](./getting-started.md#codex-hooks) enabled, reading
+`src/parser.rs` with `cat` can bring back a caution attached to that file
+or a decision attached to `src/`. Engram returns up to three matching
+memories across the first eight distinct paths in a call. It remembers
+which notes it has delivered for that session while the graph is open.
+
+Codex calls the local `codex_file_context` MCP tool after shell commands
+and before `apply_patch`. The hook passes the session ID, working directory,
+tool name and command or patch text. It does not forward shell output.
+Engram examines the input in memory for literal paths. It never executes
+the command, applies the patch or saves the hook input as a note. Keep
+the `engram` server pointed at your trusted local binary.
+
+This covers common reads such as `cat`, `head`, `tail`, `sed`, `rg` and
+`grep` with explicit filenames, plus patch headers for additions, edits,
+moves and deletions. Directory searches, shell expansions and arbitrary
+scripts can miss. A hook provides context for the next model request.
+It cannot make the assistant reconsider an edit it already submitted.
+
 ## Subagents
 
 Subagents share the MCP connection: they can search and read the brief, but

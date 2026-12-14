@@ -459,7 +459,7 @@ fn check_wiring(r: &mut Report, repo: &Path, db_abs: &Path) {
         }
         match agent {
             "claude" => check_claude(r, repo, db_abs),
-            "codex" => check_codex(r),
+            "codex" => check_codex(r, repo),
             other => {
                 if setup::is_wired(repo, other) {
                     r.ok(&format!("{other}: wired"));
@@ -611,7 +611,7 @@ fn mcp_json_problems(raw: &str, db_abs: &Path) -> Vec<String> {
     problems
 }
 
-fn check_codex(r: &mut Report) {
+fn check_codex(r: &mut Report, repo: &Path) {
     let wired = setup::home_file(".codex/config.toml")
         .and_then(|p| std::fs::read_to_string(p).ok())
         .filter(|raw| raw.contains("[mcp_servers.engram]"));
@@ -619,6 +619,16 @@ fn check_codex(r: &mut Report) {
         return r.warn("codex: detected but not wired — `engram-alpha setup --cli codex`");
     };
     r.ok("codex: engram registered in ~/.codex/config.toml");
+    let missing = setup::codex_hook_issues(repo);
+    if missing.is_empty() {
+        r.ok("codex: session brief, compaction recovery and MCP file recall registered");
+        r.note("codex: verify trust in Settings → Hooks or `/hooks` in the CLI");
+    } else {
+        r.warn(&format!(
+            "codex: missing or outdated {} — run `engram-alpha setup --cli codex` and review `/hooks` for automatic recall",
+            missing.join(", ")
+        ));
+    }
     if prerename_codex_toml(&raw) {
         r.warn(
             "codex: ~/.codex/config.toml launches the pre-rename `engram` binary — re-run `engram-alpha setup --cli codex` to re-point it",

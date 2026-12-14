@@ -5,6 +5,7 @@
 
 mod args;
 mod bridge;
+mod codex;
 mod format;
 mod http;
 mod server;

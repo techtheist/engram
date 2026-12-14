@@ -80,7 +80,7 @@ engram-alpha setup --cli kilo --skill aggressive
 | `--cli` | MCP registration | Capture instructions |
 |---|---|---|
 | `claude` *(default)* | `.mcp.json` | `.claude/skills/engram/SKILL.md` (three intensities via `--skill`) + the `SessionStart` brief and file-read-match hooks in `.claude/hooks/`, registered in `.claude/settings.json` |
-| `codex` | `~/.codex/config.toml` (global — shared by the CLI **and** the Codex/ChatGPT desktop app; launch `codex` from the repo root, and for the app pin `cwd` or an absolute `--db` in the entry) | `AGENTS.md` + `.codex/skills/` + a `SessionStart` brief hook in `.codex/hooks.json` (Codex trust-gates project hooks — run `/hooks` inside codex once to approve it) |
+| `codex` | `~/.codex/config.toml` (shared by the CLI and desktop app) | `AGENTS.md`, `.codex/skills/` and [project hooks](#codex-hooks) for briefing, compaction recovery and file recall |
 | `gemini` | `.gemini/settings.json` | `GEMINI.md` |
 | `opencode` | `opencode.json` | `AGENTS.md` |
 | `kilo` | `kilo.json` | `AGENTS.md` |
@@ -140,6 +140,28 @@ same MCP server — one shared, local memory across your AI agents: a decision c
 by Claude is recalled by Codex. The `AGENTS.md`/`GEMINI.md` additions are a
 marked, idempotent section; re-running the installer never duplicates them.
 
+## Codex hooks
+
+Run `engram-alpha setup --cli codex` from the repository root. If you
+already used Codex before 0.11.3, run it again to upgrade the original
+brief-only registration. Setup prints merge instructions for a custom
+`.codex/hooks.json` and leaves that file unchanged. `--refresh` only updates
+skills and instructions. `--mcp-only` skips hook installation.
+
+1. Open the trusted project in Codex. Review the three hook definitions in
+   **Settings → Hooks** or run `/hooks` in the CLI. Codex asks for trust
+   again when a definition changes.
+2. Reconnect the `engram` MCP server after updating the binary and start a
+   new session. The brief runs on startup, resume, clear, fork and after
+   compaction. It uses a local command so it can run while MCP connects.
+3. Run `engram-alpha doctor` to check the installed scripts and registrations.
+   Codex manages hook trust separately.
+
+[File recall](./recall-and-capture.md#codex-file-recall) needs a Codex build
+with [native MCP hooks](https://learn.chatgpt.com/docs/hooks) and a connected
+Engram 0.11.3 server. If a hook is unavailable, the assistant can still
+call `brief` and `search` directly.
+
 ## Support matrix
 
 What each harness actually gets. **Memory tools** is the MCP surface
@@ -157,7 +179,7 @@ that harness's transcripts.
 | Harness | Memory tools (MCP) | Injected brief | File-read recall | History recording |
 |---|---|---|---|---|
 | Claude Code | ✓ | ✓ auto (hook + plugin) | ✓ auto | ✓ |
-| Codex CLI / app | ✓ | ✓ auto (hook — trust once via `/hooks`) | — | ✓ |
+| Codex CLI / app | ✓ | ✓ auto after hook review | ✓ explicit shell reads and patches | ✓ |
 | Gemini CLI | ✓ | manual | — | ✓ |
 | OpenCode | ✓ | — | — | ✓ |
 | Kilo Code | ✓ | — | — | ✓ * |

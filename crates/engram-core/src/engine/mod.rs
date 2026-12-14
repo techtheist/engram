@@ -146,6 +146,8 @@ pub struct Engine {
     nli: Option<std::sync::Arc<dyn Nli>>,
     /// Repo root for write-time code_ref checks (serve/mcp set it).
     repo_root: Option<std::path::PathBuf>,
+    /// Hook deliveries belong to a graph and client session, never to the disk store.
+    refs_seen: std::collections::HashMap<String, std::collections::HashSet<String>>,
     /// The history layer: where this graph's sibling `history.tepin`
     /// lives, and the open handle when `config().history.enabled`. Interior-
     /// mutable because config writes (`&self`) open/drop it live. Never a hub
@@ -199,6 +201,7 @@ impl Engine {
             reranker: None,
             nli: None,
             repo_root: None,
+            refs_seen: Default::default(),
             history_path: None,
             history: std::sync::Mutex::new(None),
             provenance_lot: std::sync::Mutex::new(Vec::new()),

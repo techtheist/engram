@@ -256,6 +256,29 @@ fn codex_wires_skills_and_trust_gated_hook() {
         "the trust-review step is named — a silent hook that never runs is the failure mode:\n{stdout}"
     );
 
+    let config = sb.repo().join(".codex/hooks.json");
+    assert_eq!(
+        hooks["hooks"]["SessionStart"][0]["matcher"],
+        "^(startup|resume|clear|compact|fork)$"
+    );
+    assert_eq!(hooks["hooks"]["PreToolUse"][0]["matcher"], "^apply_patch$");
+    assert_eq!(hooks["hooks"]["PostToolUse"][0]["matcher"], "^Bash$");
+    assert!(hooks["hooks"].get("UserPromptSubmit").is_none());
+    // Simulate an installation from before compaction and native recall.
+    let legacy = serde_json::json!({"hooks":{"SessionStart":[{
+        "matcher":"startup|resume", "hooks":[{
+            "command":cmd, "type":"command", "statusMessage":"Loading Engram brief"
+        }]
+    }]}});
+    std::fs::write(&config, legacy.to_string()).unwrap();
+    for _ in 0..2 {
+        let out = sb.run_setup("codex", &[]);
+        assert!(out.status.success(), "{out:?}");
+        let upgraded: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+        assert_eq!(upgraded, hooks);
+    }
+
     // A foreign hooks file is never rewritten — the snippet is printed.
     std::fs::write(
         sb.repo().join(".codex/hooks.json"),

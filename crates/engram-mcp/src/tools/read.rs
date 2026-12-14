@@ -5,6 +5,16 @@ use crate::*;
 #[tool_router(router = read_router, vis = "pub(crate)")]
 impl Engram {
     #[tool(
+        description = "Codex file hook only. Looks up attached memories without executing the command or applying the patch."
+    )]
+    pub(crate) async fn codex_file_context(
+        &self,
+        Parameters(a): Parameters<crate::codex::FileEvent>,
+    ) -> Result<CallToolResult, ErrorData> {
+        Ok(CallToolResult::structured(crate::codex::context(self, a)))
+    }
+
+    #[tool(
         description = "Hybrid semantic + keyword search over the memory graph. \
         Respect the reply's `confidence` verdict: `strong` = the top hit cleared \
         this graph's calibrated line; `weak` = likely not in memory, the hits \

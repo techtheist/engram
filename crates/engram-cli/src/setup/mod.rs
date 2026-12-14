@@ -19,6 +19,7 @@ mod agents;
 mod hooks;
 mod mcp_config;
 
+pub(crate) use hooks::codex_hook_issues;
 pub use mcp_config::*;
 
 // Claude Code skill variants (full SKILL.md files).

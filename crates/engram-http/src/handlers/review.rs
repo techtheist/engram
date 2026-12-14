@@ -255,38 +255,8 @@ pub(crate) async fn refs_match(
     scope: Scope,
     Query(p): Query<RefsMatchParams>,
 ) -> Result<Response, AppError> {
-    const INJECT_CAP: usize = 3;
-    let limit = p.limit.unwrap_or(INJECT_CAP).clamp(1, 10);
     let engine = state.engine_arc(&scope)?;
-    let hits = pane(&engine).match_code_refs(&p.path, limit * 4)?;
-
-    let fresh: Vec<_> = match &p.session {
-        None => hits.into_iter().take(limit).collect(),
-        Some(session) => {
-            let mut seen = state.refs_seen.locked();
-            // Bounded memory: sessions come and go; keep the map small.
-            if seen.len() > 64 {
-                seen.clear();
-            }
-            let set = seen.entry(session.clone()).or_default();
-            hits.into_iter()
-                .filter(|n| set.insert(n.id.clone()))
-                .take(limit)
-                .collect()
-        }
-    };
-    let mut out = String::new();
-    if !fresh.is_empty() {
-        out.push_str(&format!(
-            "Engram memory attached to {} — read before relying on or changing this code:
-",
-            p.path
-        ));
-        for n in &fresh {
-            out.push_str(&engram_core::brief_line(n));
-            out.push('\n');
-        }
-    }
+    let out = pane(&engine).file_context(&[&p.path], p.session.as_deref(), p.limit.unwrap_or(3))?;
     Ok((
         [(
             axum::http::header::CONTENT_TYPE,

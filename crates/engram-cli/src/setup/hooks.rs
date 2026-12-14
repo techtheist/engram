@@ -1,4 +1,4 @@
-//! Session-start brief hooks for each assistant that has them.
+//! Session briefs and file recall hooks for supported assistants.
 
 use super::*;
 
@@ -68,45 +68,33 @@ impl Setup {
         Ok(())
     }
 
-    /// Codex SessionStart: envelope scripts under `.codex/hooks/`, registered in
-    /// `.codex/hooks.json`. Codex trusts hooks by hash, so the user reviews them
-    /// once with `/hooks`; a foreign hooks file gets the snippet printed instead.
-    /// The command finds the repo root itself (sessions may start in a subdir).
-    pub(super) fn install_codex_brief_hook(&self) -> anyhow::Result<()> {
+    /// Only replace our own unmodified, brief-only registration. A project
+    /// with custom hooks gets a snippet to merge, exactly as before.
+    pub(super) fn install_codex_hooks(&self) -> anyhow::Result<()> {
         self.write_envelope_brief_scripts(".codex/hooks")?;
-
-        let registration = r#"{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)\"/.codex/hooks/engram-brief.sh",
-            "statusMessage": "Loading Engram brief"
-          }
-        ]
-      }
-    ]
-  }
-}
-"#;
         let config = self.repo.join(".codex/hooks.json");
+        let desired = codex_hooks();
+        let registration = serde_json::to_string_pretty(&desired)? + "\n";
         if config.exists() {
-            let current = fs::read_to_string(&config)?;
-            if current.contains("engram-brief") {
-                say("codex: .codex/hooks.json already runs the brief hook — leaving it");
+            let raw = fs::read_to_string(&config)?;
+            let current = serde_json::from_str::<serde_json::Value>(&raw).ok();
+            if current.as_ref().is_some_and(codex_hooks_present) {
+                say("codex: brief and file recall hooks already registered");
+            } else if current == Some(legacy_codex_hooks()) {
+                fs::write(&config, registration)?;
+                say("codex: upgraded brief hook for compaction and added native MCP file recall");
             } else {
-                say("codex: .codex/hooks.json exists — merge the SessionStart hook from:");
+                say(
+                    "codex: .codex/hooks.json exists — merge the SessionStart hook and file recall hooks from:",
+                );
                 println!("{registration}");
             }
         } else {
             fs::write(&config, registration)?;
-            say("codex: brief hook installed (.codex/hooks + hooks.json)");
+            say("codex: installed the session brief and native MCP file recall hooks");
         }
         say(
-            "codex: project hooks are trust-gated — run `/hooks` inside codex once to review and trust the engram hook (older codex builds also need `codex --enable skills` for .codex/skills)",
+            "codex: review and trust new or changed hooks in Settings → Hooks or run `/hooks` in the CLI. File recall needs a connected engram MCP server (0.11.3+).",
         );
         Ok(())
     }
@@ -270,5 +258,105 @@ impl Setup {
             "bob: brief hook installed (.bob/hooks + settings.json — needs Bob IDE 2.0.2+ / BobShell 2.0.1+)",
         );
         Ok(())
+    }
+}
+
+// Keep the previous generated shape for safe, idempotent upgrades.
+fn legacy_codex_hooks() -> serde_json::Value {
+    serde_json::json!({"hooks": {"SessionStart": [{
+        "matcher": "startup|resume",
+        "hooks": [{
+            "type": "command",
+            "command": r#""$(git rev-parse --show-toplevel 2>/dev/null || pwd)"/.codex/hooks/engram-brief.sh"#,
+            "statusMessage": "Loading Engram brief"
+        }]
+    }]}})
+}
+
+fn codex_hooks() -> serde_json::Value {
+    use serde_json::json;
+    let mut doc = legacy_codex_hooks();
+    let start = &mut doc["hooks"]["SessionStart"][0];
+    start["matcher"] = json!("^(startup|resume|clear|compact|fork)$");
+    start["hooks"][0]["timeout"] = json!(15);
+    start["hooks"][0]["additionalContextLimit"] = json!(16000);
+    // Neither hook sees tool output. Avoid matching MCP calls themselves.
+    for (event, matcher) in [("PostToolUse", "^Bash$"), ("PreToolUse", "^apply_patch$")] {
+        doc["hooks"][event] = json!([{
+            "matcher": matcher,
+            "hooks": [{
+                "type": "mcp_tool", "server": "engram", "tool": "codex_file_context",
+                "input": {
+                    "session_id": "${session_id}", "cwd": "${cwd}",
+                    "tool_name": "${tool_name}", "command": "${tool_input.command}"
+                },
+                "timeout": 3
+            }]
+        }]);
+    }
+    doc
+}
+
+fn codex_hooks_present(doc: &serde_json::Value) -> bool {
+    let wanted = codex_hooks();
+    ["SessionStart", "PostToolUse", "PreToolUse"]
+        .iter()
+        .all(|&event| {
+            doc["hooks"][event]
+                .as_array()
+                .is_some_and(|groups| groups.contains(&wanted["hooks"][event][0]))
+        })
+}
+
+pub(crate) fn codex_hook_issues(repo: &Path) -> Vec<&'static str> {
+    let mut issues = Vec::new();
+    let config = fs::read_to_string(repo.join(".codex/hooks.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok());
+    if !config.as_ref().is_some_and(codex_hooks_present) {
+        issues.push(".codex/hooks.json (brief, compaction or native file recall)");
+    }
+    for name in ["engram-brief.sh", "engram-brief-text.sh"] {
+        let path = repo.join(".codex/hooks").join(name);
+        if !fs::metadata(path).is_ok_and(|meta| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if meta.permissions().mode() & 0o111 == 0 {
+                    return false;
+                }
+            }
+            meta.is_file() && meta.len() > 0
+        }) {
+            issues.push(name);
+        }
+    }
+    issues
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doctor_distinguishes_legacy_registration_and_missing_script() {
+        let repo = std::env::temp_dir().join(format!("codex-hooks-{}", engram_core::id::new_id()));
+        let setup = Setup {
+            repo: repo.clone(),
+            bin: "engram-alpha".into(),
+            db: String::new(),
+            variant: "normal".into(),
+            mcp_only: false,
+        };
+        assert_eq!(codex_hook_issues(&repo).len(), 3);
+        setup.install_codex_hooks().unwrap();
+        assert!(codex_hook_issues(&repo).is_empty());
+        let config = repo.join(".codex/hooks.json");
+        fs::write(&config, legacy_codex_hooks().to_string()).unwrap();
+        assert_eq!(codex_hook_issues(&repo).len(), 1);
+        setup.install_codex_hooks().unwrap();
+        fs::remove_file(repo.join(".codex/hooks/engram-brief-text.sh")).unwrap();
+        assert_eq!(codex_hook_issues(&repo), ["engram-brief-text.sh"]);
+        fs::remove_dir_all(repo).unwrap();
     }
 }

@@ -454,3 +454,93 @@ fn a_bridge_binding_makes_the_core_keep_the_project_up() {
         "{full}"
     );
 }
+
+/// Exercise the registration that setup actually wrote, through a real stdio
+/// bridge and its scoped HTTP upstream. No Codex account or model is needed.
+#[test]
+fn codex_hook_recalls_file_notes_without_rebinding_or_executing_input() {
+    use serde_json::{Value, json};
+    let sb = Sandbox::new("codexrefs", 19540);
+    let proj = sb.project("alpha");
+    let other = sb.project("beta");
+    let setup = sb
+        .cmd(&["setup", "--cli", "codex"], &proj)
+        .output()
+        .unwrap();
+    assert!(setup.status.success(), "{setup:?}");
+    let config: Value =
+        serde_json::from_slice(&std::fs::read(proj.join(".codex/hooks.json")).unwrap()).unwrap();
+    let mut bridge = Bridge::spawn(&sb, &other);
+    let serve = sb
+        .cmd(&["serve", "--fake-embeddings"], &proj)
+        .output()
+        .unwrap();
+    assert!(serve.status.success(), "{serve:?}");
+    let port = sb.wait_core_healthy(CORE_HEALTH_WINDOW);
+    let id = project_id(port, "alpha").unwrap();
+    let src = proj.join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("example file.rs"), "").unwrap();
+    let title = "Keep changes scoped to alpha";
+    let body = json!({"type":"Decision","title":title,"code_refs":["src"],"durability":"stable","source":"claude"});
+    http_post(port, &format!("/projects/{id}/nodes"), &body.to_string()).unwrap();
+
+    let mut invoke = |call, event: &str, tool: &str, session: &str, command: &str| {
+        let hook = &config["hooks"][event][0]["hooks"][0];
+        assert_eq!(hook["type"], "mcp_tool");
+        assert_eq!(hook["server"], "engram");
+        let mut input = hook["input"].clone();
+        for arg in input.as_object_mut().unwrap().values_mut() {
+            *arg = match arg.as_str().unwrap() {
+                "${session_id}" => json!(session),
+                "${cwd}" => json!(src),
+                "${tool_name}" => json!(tool),
+                "${tool_input.command}" => json!(command),
+                _ => panic!("unexpected template {arg}"),
+            };
+        }
+        let raw = bridge.call(call, hook["tool"].as_str().unwrap(), &input.to_string());
+        let reply: Value = serde_json::from_str(&raw).unwrap();
+        let result = &reply["result"];
+        assert_eq!(result["isError"], false, "{raw}");
+        let text: Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(result["structuredContent"], text);
+        if text != json!({}) {
+            assert_eq!(text["hookSpecificOutput"]["hookEventName"], event);
+        }
+        text
+    };
+    let read = invoke(
+        2,
+        "PostToolUse",
+        "Bash",
+        "one",
+        "cat 'example file.rs'; touch should-never-run",
+    );
+    assert!(read.to_string().contains(title), "{read}");
+    assert!(!read.to_string().contains("should-never-run"));
+    assert!(!src.join("should-never-run").exists());
+    let patch = "*** Begin Patch\n*** Add File: new.rs\n+private patch body\n*** End Patch";
+    assert_eq!(
+        invoke(3, "PreToolUse", "apply_patch", "one", patch),
+        json!({})
+    );
+    let edit = invoke(4, "PreToolUse", "apply_patch", "two", patch);
+    assert!(edit.to_string().contains(title));
+    assert!(!edit.to_string().contains("private patch body"));
+    assert!(!src.join("new.rs").exists());
+    assert_eq!(
+        invoke(
+            5,
+            "PreToolUse",
+            "apply_patch",
+            "three",
+            "*** Add File: ../../beta/src/other.rs"
+        ),
+        json!({})
+    );
+    let brief = bridge.call(6, "brief", "{}");
+    assert!(brief.contains("beta") && !brief.contains(title), "{brief}");
+    bridge.kill();
+}

@@ -85,7 +85,7 @@ fn held(repo: &Path, found: &[Found]) -> Vec<HeldCopy> {
 /// before it is then reported as due a rewire by `status`, `doctor` and
 /// `update` (issue #19). Skills and instruction blocks don't count: upkeep
 /// carries those on its own.
-pub const WIRING_SINCE: &str = "0.11.1";
+pub const WIRING_SINCE: &str = "0.11.3";
 
 /// One project's setup as this binary judges it (issue #19): what `status`,
 /// `status --setup`, `doctor` and `update` report.

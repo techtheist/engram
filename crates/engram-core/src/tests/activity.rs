@@ -212,3 +212,24 @@ fn validate_graph_runs_all_passes_and_journals() {
         .expect("validation journals itself");
     assert_eq!(row.entity, "session");
 }
+
+#[test]
+fn file_context_ranks_a_batch_once_and_deduplicates_per_session() {
+    let mut e = engine();
+    for (name, path) in [("parent", "src"), ("first", "src/a"), ("second", "src/b")] {
+        e.add_node(NewNode {
+            code_refs: vec![path.to_owned()],
+            ..new_node(NodeType::Decision, name, "reason")
+        })
+        .unwrap();
+    }
+    let paths = ["src/a", "src/b"];
+    let first = e.file_context(&paths, Some("one"), 2).unwrap();
+    let rest = e.file_context(&paths, Some("one"), 2).unwrap();
+    assert_eq!(first.lines().count(), 3);
+    assert_eq!(rest.lines().count(), 2);
+    assert!(!first.contains(rest.lines().last().unwrap()));
+    assert!(e.file_context(&paths, Some("one"), 2).unwrap().is_empty());
+    assert_eq!(first, e.file_context(&paths, Some("two"), 2).unwrap());
+    assert_eq!(first, e.file_context(&paths, None, 2).unwrap());
+}

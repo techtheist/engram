@@ -185,13 +185,64 @@ impl Engine {
     /// Current, non-stale nodes whose `code_refs` name `path` or a directory
     /// above it (the file-read hook's lookup), strongest trust first.
     pub fn match_code_refs(&self, path: &str, limit: usize) -> Result<Vec<Node>> {
-        let path = path.trim().trim_start_matches("./").trim_end_matches('/');
-        if path.is_empty() {
+        self.match_paths(&[path], limit)
+    }
+
+    /// Shared HTTP and MCP file recall. Rank a multi-file event in one pass
+    /// and mark only the notes actually included in the response as seen.
+    pub fn file_context(
+        &mut self,
+        paths: &[&str],
+        session: Option<&str>,
+        limit: usize,
+    ) -> Result<String> {
+        let limit = limit.clamp(1, 10);
+        let hits = self.match_paths(paths, limit * 4)?;
+        if hits.is_empty() {
+            return Ok(String::new());
+        }
+        let mut seen = session.map(|id| {
+            if self.refs_seen.len() >= 64 && !self.refs_seen.contains_key(id) {
+                self.refs_seen.clear();
+            }
+            self.refs_seen.entry(id.to_owned()).or_default()
+        });
+        let mut out = String::new();
+        for n in hits
+            .iter()
+            .filter(|n| seen.as_mut().is_none_or(|set| set.insert(n.id.clone())))
+            .take(limit)
+        {
+            if out.is_empty() {
+                out = format!(
+                    "Engram memory attached to {} — read before relying on or changing this code:\n",
+                    paths.join(", ")
+                );
+            }
+            out.push_str(&crate::brief_line(n));
+            out.push('\n');
+        }
+        Ok(out)
+    }
+
+    fn match_paths(&self, paths: &[&str], limit: usize) -> Result<Vec<Node>> {
+        let paths: Vec<_> = paths
+            .iter()
+            .map(|p| p.trim().trim_start_matches("./").trim_end_matches('/'))
+            .filter(|p| !p.is_empty())
+            .collect();
+        if paths.is_empty() {
             return Ok(Vec::new());
         }
         let covers = |r: &str| {
             let r = r.trim().trim_start_matches("./").trim_end_matches('/');
-            !r.is_empty() && (r == path || path.starts_with(&format!("{r}/")))
+            !r.is_empty()
+                && paths.iter().any(|path| {
+                    *path == r
+                        || path
+                            .strip_prefix(r)
+                            .is_some_and(|rest| rest.starts_with('/'))
+                })
         };
         let mut hits: Vec<Node> = self
             .store
