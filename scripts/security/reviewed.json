@@ -1,0 +1,91 @@
+{
+  "cargo": {
+    "chrono@0.4.46": [
+      "RUSTSEC-2026-0543"
+    ],
+    "paste@1.0.15": [
+      "RUSTSEC-2024-0436"
+    ]
+  },
+  "frontend": {},
+  "engram-vscode": {
+    "@azure/msal-node": [
+      "GHSA-xcx6-jx8p-x3h5"
+    ],
+    "brace-expansion": [
+      "GHSA-6j4f-fj2g-mc7p",
+      "GHSA-mh99-v99m-4gvg",
+      "GHSA-qhr7-859c-m2p7",
+      "GHSA-rgw5-rvv9-x895"
+    ],
+    "fast-uri": [
+      "GHSA-5jgf-p345-68v8",
+      "GHSA-7p8r-x3mc-p8w7",
+      "GHSA-f65p-4m7j-42xc",
+      "GHSA-fph4-wmhf-6fwf",
+      "GHSA-jqff-g426-hqxp",
+      "GHSA-qw65-cvwx-89v3",
+      "GHSA-v2hh-gcrm-f6hx"
+    ],
+    "js-yaml": [
+      "GHSA-2883-xcg3-v3hh",
+      "GHSA-5p4m-2wfm-xmqj"
+    ],
+    "linkify-it": [
+      "GHSA-v245-v573-v5vm"
+    ],
+    "markdown-it": [
+      "GHSA-gfr2-rv44-r23c",
+      "GHSA-r7fv-28h4-cvq7"
+    ],
+    "undici": [
+      "GHSA-2m5v-pch6-74hx",
+      "GHSA-4cwx-7wf7-3272",
+      "GHSA-4w7w-5xrc-9h26",
+      "GHSA-qrxm-fqhp-jwvm",
+      "GHSA-rfgv-xxqx-mfg5",
+      "GHSA-w293-vg96-wgc3",
+      "GHSA-xjj6-f33q-929c"
+    ]
+  },
+  "website": {
+    "vite": [
+      "GHSA-587h-7wmj-h5pm"
+    ]
+  },
+  "gradle": {
+    "org.jetbrains.kotlin:kotlin-gradle-plugin@2.3.20": [
+      "GHSA-r937-wjx7-w2jp"
+    ],
+    "com.fasterxml.jackson.core:jackson-databind@2.20.2": [
+      "GHSA-3pjw-73gf-8qr5",
+      "GHSA-5gvw-p9qm-jgwh",
+      "GHSA-5jmj-h7xm-6q6v",
+      "GHSA-cxp5-3px4-pw24",
+      "GHSA-gx83-3vf8-gh7j",
+      "GHSA-hgj6-7826-r7m5",
+      "GHSA-j3rv-43j4-c7qm",
+      "GHSA-q4xh-88c3-wmh7",
+      "GHSA-rmj7-2vxq-3g9f",
+      "GHSA-vvgp-rfg2-7rr6",
+      "GHSA-wjgm-6hv5-3cvf",
+      "GHSA-wv8q-qhhj-9h54"
+    ],
+    "com.fasterxml.jackson.core:jackson-core@2.20.2": [
+      "GHSA-72hv-8253-57qq",
+      "GHSA-7hhh-6rmp-j9qf",
+      "GHSA-p6pp-m3f8-5c89",
+      "GHSA-r7wm-3cxj-wff9"
+    ],
+    "io.undertow:undertow-core@2.3.24.Final": [
+      "GHSA-3gv6-g396-9v4r",
+      "GHSA-3x3v-w654-m28m",
+      "GHSA-8v4x-mgvp-p658",
+      "GHSA-vqqj-9cmv-hx43"
+    ],
+    "org.jsoup:jsoup@1.16.1": [
+      "GHSA-65r4-943x-97jj",
+      "GHSA-pmhh-3w7g-xqp8"
+    ]
+  }
+}

@@ -9,15 +9,28 @@ it is treated as data worth protecting, not as a cache.
 
 ## Threat model & measures
 
-**Network surface.** The daemon binds `127.0.0.1` only — nothing listens on
-external interfaces. The MCP endpoints (`/mcp`, `/projects/{id}/mcp`)
-validate the `Host` header against loopback (rmcp's default), which blocks
-DNS-rebinding attacks against them. The `engram-alpha mcp` bridge and the
-brief hook talk only to a core they have discovered through engram's own
-daemon files and verified over `/health` — never to an arbitrary port. The
-REST API's CORS layer is an origin allowlist — loopback origins and the IDE
-webview pseudo-origins the pane embeds under; any other page in your browser
-is refused.
+**Network surface.** The daemon listens only on `127.0.0.1`. The pane,
+REST, event stream and both MCP endpoints require one local `Host` header
+(`127.0.0.1`, `localhost` or `[::1]`, with an optional port). When a client
+sends an `Origin`, the daemon accepts HTTP origins on those hosts and the
+VS Code family's `vscode-webview://<id>` origins. It rejects other origins,
+including `null` and `http://0.0.0.0`, with HTTP 403 before handlers run.
+Native clients such as the MCP bridge may omit `Origin`.
+
+For a VM or VPS, use a private SSH local forward bound to `127.0.0.1`
+and open the forwarded local HTTP URL. Keep the remote port private.
+The daemon rejects `Forwarded`, nonlocal `X-Forwarded-Host` values and
+`X-Forwarded-For` chains containing anything except loopback IP addresses.
+An SSH tunnel passes the original request without adding those headers.
+Engram has no network authentication. A proxy that rewrites the host and
+drops the origin can make remote requests look local.
+
+The pane's API grants CORS access to the same origins. Checking requests
+separately matters because [some browser requests need no CORS preflight](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#simple_requests).
+All local HTTP ports and matching webviews share this trust. The daemon
+cannot identify a particular app or extension from these headers.
+The bridge and brief hook discover the core through Engram's daemon files
+and check its identity over `/health`.
 
 **Two layers, two protections.** Engram stores your knowledge in two places,
 and they are protected differently on purpose:
@@ -45,9 +58,9 @@ curates a transcript. It records raw conversation you never reviewed, in
 bulk, so it cannot rely on your judgment the way the graph does and gets a
 cipher instead (details below). Recording is opt-in for exactly this reason.
 
-**Secrets in memory.** Every write — titles, bodies, imports, and history
-plaintext before it is sealed — runs a server-side redaction pass
-(`engram-core/src/redact.rs`). It has two layers:
+**Secrets in memory.** Engram scrubs note titles, bodies and string custom
+fields on write, including imports. It also scrubs history text before
+sealing. The redaction pass (`engram-core/src/redact.rs`) has two layers.
 
 1. **Named patterns**, which are what actually catch secrets: PEM private-key
    blocks, AWS access key ids, JWTs, GitHub / Slack / OpenAI-style tokens,
@@ -55,9 +68,6 @@ plaintext before it is sealed — runs a server-side redaction pass
    password/token/secret-shaped keys (the value is masked, the key kept so the
    note still reads).
 2. **A high-entropy backstop** for opaque tokens with no recognisable shape.
-
-It covers note titles, bodies and string custom-field values. Tags,
-`code_refs` and edge notes are not scrubbed (see Known gaps).
 
 The backstop deliberately does **not** try to be clever. Since 0.8.7 it judges
 entropy per separator-delimited *segment* rather than over a whole token,
@@ -94,8 +104,8 @@ store / Linux secret-service), with a `~/.engram/history.key` (0600) fallback (t
 for headless machines (`ENGRAM_KEYRING=off` forces the file). Honest scope:
 
 - **Protects**: copied `.tepin` files, backups, stolen disks without FDE,
-  other OS users. Losing the key makes history unreadable; the curated graph
-  is unaffected.
+  other OS users with access only to the files. Losing the key makes
+  history and any sealed curated graph unreadable.
 - **Does NOT protect** against malware running as your user — it can read the
   keystore exactly like the daemon does. That boundary belongs to the OS.
 - **Stays plaintext, by design**: node/edge structure, types, timestamps,
@@ -111,8 +121,7 @@ for headless machines (`ENGRAM_KEYRING=off` forces the file). Honest scope:
 - **What seals** (both layers): titles, bodies, tags, code refs, custom
   field values, edge notes, and the audit journal's before/after images.
   Sealed exports still come out as plaintext — an export is a user gesture.
-- Redaction runs on the plaintext **before** sealing — secrets never reach
-  the store, encrypted or not.
+- Redaction runs on covered fields **before** sealing. It can miss secrets.
 
 **Memory poisoning.** An assistant can be prompt-injected by hostile content
 into writing false "knowledge". The trust model limits the blast radius:
@@ -122,8 +131,19 @@ an append-only audit journal with per-session attribution; supersession
 archives rather than deletes; hard delete is a user-only gesture. The pane is
 the review surface — writes are silent, but never invisible.
 
-**Supply chain.** Dependencies are locked (`Cargo.lock` committed; the
-TepinDB driver is pinned by git revision). Binary self-update downloads only
+**Supply chain.** Cargo.lock records crates.io versions and checksums,
+including TepinDB. CI uses locked Rust builds and pins external GitHub
+Actions to full commit hashes. Dependency scans cover the Rust workspace,
+both Bun lockfiles, VS Code packaging and the JetBrains build and runtime
+classpaths. Release drafting, publishing and Pages deployment require them.
+
+New OSV matches and new high or critical JavaScript findings block these
+steps. Existing exceptions in `scripts/security/reviewed.json` cover Rust
+maintenance notices and deferred build tooling. Critical JavaScript
+findings always block. Optional local Python benchmark environments are
+outside CI coverage.
+
+Binary self-update downloads only
 from this repository's GitHub Releases and verifies the artifact against the
 release's published SHA-256 before swapping itself. Cortex models download
 over HTTPS from their recorded Hugging Face URLs into `~/.cache/engram/`.
@@ -138,9 +158,9 @@ over HTTPS from their recorded Hugging Face URLs into `~/.cache/engram/`.
   wiping the layer) removes the rows, but the storage engine's freed pages
   aren't scrubbed — the same caveat already documented for curated hard
   deletes. Sealed rows reduce this to ciphertext residue.
-- **Tags, code refs and edge notes are not redacted.** The scrub covers
-  titles, bodies and custom-field strings; a secret typed into a tag, a
-  code ref or an edge note is stored as written.
+- **Task text, tags, code refs and edge notes are not redacted.** Keep
+  secrets out of these fields, including task progress updates. Task
+  titles can appear in the session brief and exports include task bodies.
 - **No local authentication.** Any process on your machine can use the API —
   consistent with the single-user local trust model, but stated plainly.
 - **Model files are not checksum-pinned.** Unlike the binary self-update,

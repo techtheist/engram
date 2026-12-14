@@ -12,18 +12,18 @@ members = [
 # One version for every crate: audit rows, /health, MCP server info and
 # `engram --version` must all report the same number. release.yml stamps
 # this line from the tag.
-version = "0.11.2"
+version = "0.11.3"
 edition = "2024"
 license = "MIT"
-rust-version = "1.88"
+rust-version = "1.90"
 repository = "https://github.com/techtheist/engram"
 
 [workspace.dependencies]
 engram-core = { path = "crates/engram-core" }
 
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1.54.2", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 anyhow = "1"
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }

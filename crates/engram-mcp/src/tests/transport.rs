@@ -53,10 +53,10 @@ async fn streamable_http_daemon_and_stdio_bridge_end_to_end() {
     // wired through the real BridgeState::connect path (Fixed shape).
     let (exit, _exit_rx) = tokio::sync::mpsc::channel(4);
     let (state, _lost_rx) = BridgeState::new(reqwest::Client::new(), exit, None, BRIDGE_GRACE);
-    let info = state.connect(&url, None, BoundBy::Route).await.unwrap();
+    let upstream = state.connect(&url, None, BoundBy::Route).await.unwrap();
     let proxy = Passthrough {
         state: state.clone(),
-        info,
+        info: engram_server_info(),
         roots: None,
     };
     let (bridge_io, client_io) = tokio::io::duplex(1 << 16);
@@ -65,11 +65,19 @@ async fn streamable_http_daemon_and_stdio_bridge_end_to_end() {
         let _ = server.waiting().await;
     });
     let bridged = ().serve(client_io).await.unwrap();
-    assert_eq!(
-        bridged.peer().peer_info().unwrap().server_info.name,
-        "engram",
-        "the bridge mirrors the daemon's identity"
-    );
+    let advertised = bridged.peer().peer_info().unwrap();
+    assert_eq!(advertised.server_info.as_ref().unwrap().name, "engram");
+    assert_eq!(advertised.server_info, upstream.server_info);
+    let resources = bridged.peer().list_all_resources().await.unwrap();
+    assert_eq!(resources.len(), 1);
+    let templates = bridged.peer().list_all_resource_templates().await.unwrap();
+    assert_eq!(templates[0].uri_template, "engram://node/{id}");
+    let read = bridged
+        .peer()
+        .read_resource(ReadResourceRequestParams::new(resources[0].uri.clone()))
+        .await
+        .unwrap();
+    assert_eq!(read.contents.len(), 1);
     let hits = bridged
         .peer()
         .call_tool(

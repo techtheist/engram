@@ -53,10 +53,7 @@ pub(crate) async fn run_core(args: CoreArgs) -> anyhow::Result<()> {
         std::sync::Arc::new(skillgen::SkillInstaller),
         runtime.clone(),
     )
-    // `engram-alpha mcp` bridges stdio sessions here, so this core is the
-    // one process holding every store.
-    .route_service("/mcp", engram_mcp::streamable_http_service(hub.clone()))
-    .route("/projects/{id}/mcp", scoped_mcp_route(hub.clone()));
+    .merge(mcp_routes(hub.clone()));
     // Outermost layer, so it sees every request including /mcp. The tracker
     // exempts health, lease and registry paths so polls never keep models warm.
     let stamp_idle = runtime.idle.clone();
@@ -120,6 +117,15 @@ pub(crate) async fn run_core(args: CoreArgs) -> anyhow::Result<()> {
     http.abort();
     // Process exit releases every store lock the engines held.
     std::process::exit(0);
+}
+
+/// MCP routes sit outside the REST fallback and its middleware. Apply the
+/// same request checks here without enabling cross-origin MCP reads.
+fn mcp_routes(hub: Arc<Hub>) -> axum::Router {
+    axum::Router::new()
+        .route_service("/mcp", engram_mcp::streamable_http_service(hub.clone()))
+        .route("/projects/{id}/mcp", scoped_mcp_route(hub))
+        .route_layer(axum::middleware::from_fn(engram_http::require_local))
 }
 
 /// `/projects/{id}/mcp`: a bridge from repo X connects here and its sessions treat
@@ -588,4 +594,30 @@ pub(crate) async fn bind_or_converge(start: u16) -> anyhow::Result<Bound> {
         }
     }
     anyhow::bail!("no free port in {start}..{}", start + TRIES)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn both_mcp_routes_reject_foreign_origins_before_dispatch() {
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let hub = Arc::new(Hub::single(Engine::new(
+            engram_core::SqliteStore::open_in_memory().unwrap(),
+            Box::new(FakeEmbedder::default()),
+        )));
+        let app = engram_http::router_hub(hub.clone(), None).merge(mcp_routes(hub));
+        for path in ["/mcp", "/projects/current/mcp"] {
+            let request = Request::post(path)
+                .header("host", "127.0.0.1:8787")
+                .header("origin", "https://example.org")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+        }
+    }
 }

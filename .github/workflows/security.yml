@@ -1,0 +1,86 @@
+name: Dependency security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ['Cargo.*', 'crates/**/Cargo.toml', 'eval/Cargo.toml', 'engram-vscode/package*.json', 'engram-jetbrains/**', 'scripts/security/**', '.github/**']
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Release tag to scan when rebuilding an existing release
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# An older tag can predate the scanner. Use the calling workflow's policy
+# to check the selected tag's files on manual rebuilds.
+env:
+  POLICY: ${{ inputs.ref && 'policy/scripts/security' || 'scripts/security' }}
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - if: inputs.ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: policy
+          sparse-checkout: scripts/security
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test audit policy
+        run: python3 -m unittest discover -s "$POLICY"
+      - name: Rust workspace
+        run: python3 "$POLICY/audit.py" cargo
+      - name: Shared pane
+        if: ${{ !cancelled() }}
+        run: python3 "$POLICY/audit.py" frontend
+      - name: Documentation site
+        if: ${{ !cancelled() }}
+        run: python3 "$POLICY/audit.py" website
+      - name: VS Code packaging
+        if: ${{ !cancelled() }}
+        run: python3 "$POLICY/audit.py" engram-vscode
+
+  jetbrains:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - if: inputs.ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: policy
+          sparse-checkout: scripts/security
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-read-only: true
+      - name: Resolve plugin, build and runtime classpaths
+        working-directory: engram-jetbrains
+        run: ./gradlew --no-configuration-cache --console=plain -I "../$POLICY/classpath.gradle" securityClasspath > "$RUNNER_TEMP/gradle.log"
+      - name: Check Maven coordinates
+        run: python3 "$POLICY/audit.py" gradle "$RUNNER_TEMP/gradle.log"

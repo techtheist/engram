@@ -229,34 +229,8 @@ pub(crate) fn api_router(state: Arc<AppState>) -> Router {
         // build), so `engram-alpha serve` is a complete browser-standalone app and
         // the IDE wrappers just point a webview at this one URL.
         .fallback(static_pane)
-        .layer(local_cors())
+        .layer(local::cors())
         .with_state(state)
-}
-
-/// CORS for a loopback daemon (SECURITY.md): loopback pages and the IDE
-/// webviews may read the API, other websites may not. Origin-less requests
-/// (curl, JCEF, bridges) never hit CORS.
-pub(crate) fn local_cors() -> CorsLayer {
-    use axum::http::HeaderValue;
-    CorsLayer::new()
-        .allow_origin(tower_http::cors::AllowOrigin::predicate(
-            |origin: &HeaderValue, _| {
-                let Ok(origin) = origin.to_str() else {
-                    return false;
-                };
-                let localhost = origin.strip_prefix("http://").is_some_and(|rest| {
-                    rest.starts_with("127.0.0.1:")
-                        || rest == "127.0.0.1"
-                        || rest.starts_with("localhost:")
-                        || rest == "localhost"
-                });
-                // VS Code / VSCodium / Cursor / Windsurf webviews fetch with
-                // their per-webview pseudo-origin.
-                localhost || origin.starts_with("vscode-webview://")
-            },
-        ))
-        .allow_methods(tower_http::cors::Any)
-        .allow_headers(tower_http::cors::Any)
 }
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -265,6 +239,7 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .fallback_service(api_router(state))
         .layer(middleware::map_request(project_scope_rewrite))
+        .layer(middleware::from_fn(require_local))
 }
 
 /// The production frontend, embedded at build time (read from disk in debug).

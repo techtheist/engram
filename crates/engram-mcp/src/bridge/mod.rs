@@ -268,7 +268,7 @@ impl BridgeState {
         url: &str,
         lease_root: Option<&str>,
         bound_by: BoundBy,
-    ) -> anyhow::Result<rmcp::model::ServerInfo> {
+    ) -> anyhow::Result<rmcp::model::ServerPeerInfo> {
         let transport = rmcp::transport::StreamableHttpClientTransport::with_client(
             self.http.clone(),
             rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig::with_uri(
@@ -278,7 +278,7 @@ impl BridgeState {
         // Upstream, the bridge names itself as the client it fronts and carries its
         // ladder rung in `description` (issue #11).
         let end_client = self.client_name.locked().clone();
-        let mut client_info = rmcp::model::ClientInfo::default();
+        let mut client_info = rmcp::model::ClientConfig::default();
         client_info.client_info = Implementation::new(
             end_client.unwrap_or_else(|| "engram-bridge".into()),
             env!("CARGO_PKG_VERSION"),
@@ -502,7 +502,9 @@ impl BridgeState {
                     Ok(info) => {
                         tracing::info!(
                             "reconnected to core v{} after {:.1}s ({attempts} attempt(s))",
-                            info.server_info.version,
+                            info.server_info
+                                .as_ref()
+                                .map_or("unknown", |i| i.version.as_str()),
                             start.elapsed().as_secs_f64()
                         );
                         self.announce_tools_changed().await;
@@ -525,7 +527,7 @@ impl BridgeState {
     }
 
     /// Re-resolve the stored target and open a new session to it.
-    pub(crate) async fn reopen(self: &Arc<Self>) -> anyhow::Result<rmcp::model::ServerInfo> {
+    pub(crate) async fn reopen(self: &Arc<Self>) -> anyhow::Result<rmcp::model::ServerPeerInfo> {
         let resolve = self
             .rebind
             .locked()

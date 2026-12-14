@@ -5,6 +5,10 @@ serves the graph UI over localhost, speaks MCP to your AI assistants, and
 keeps each repository's memory in a git-ignored `.engram/` folder inside that
 repository.
 
+The latest release is **0.11.2**. The **0.11.3** development version requires
+Rust 1.90 or newer for source builds. For a VM or VPS, see
+[local port forwarding](./runtime.md#using-engram-on-a-vm-or-vps).
+
 ## Install
 
 ```sh

@@ -16,6 +16,10 @@ permissions:
   contents: write
 
 jobs:
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
   backend:
     uses: ./.github/workflows/backend.yml
   frontend:
@@ -27,19 +31,21 @@ jobs:
 
   draft:
     name: Create release draft
-    needs: [backend, frontend, jetbrains, vscode]
+    needs: [security, backend, frontend, jetbrains, vscode]
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ inputs.version }}" \
+          gh release create "v${VERSION}" \
             --draft \
             --generate-notes \
-            --title "v${{ inputs.version }}" \
+            --title "v${VERSION}" \
             --target "$GITHUB_SHA"
 
       # Release notes convention: CHANGELOG.md carries a "## v<version>" section
@@ -49,7 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="v${{ inputs.version }}"
+          V="v${VERSION}"
           awk -v ver="$V" '
             $0 ~ "^## " ver "( |$)" { on = 1; next }
             on && /^## / { exit }

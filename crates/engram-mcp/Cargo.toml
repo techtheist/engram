@@ -7,7 +7,7 @@ rust-version.workspace = true
 
 [dependencies]
 engram-core = { workspace = true }
-rmcp = { version = "2", features = [
+rmcp = { version = "3.14", features = [
     "server",
     "client",
     "macros",

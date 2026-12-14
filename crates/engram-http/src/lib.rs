@@ -8,6 +8,7 @@
 
 mod error;
 mod handlers;
+mod local;
 mod params;
 mod router;
 mod state;
@@ -17,6 +18,7 @@ pub use handlers::config::*;
 use handlers::{
     graph::*, history::*, journal::*, projects::*, review::*, search::*, system::*, tasks::*,
 };
+pub use local::require_local;
 use params::*;
 pub use router::*;
 pub use state::*;
@@ -47,7 +49,6 @@ use serde_json::json;
 use tokio::sync::broadcast;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
-use tower_http::cors::CorsLayer;
 
 #[cfg(test)]
 mod tests;

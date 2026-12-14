@@ -6,7 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 # The TepinDB storage driver (PLAN §7C step 5). 0.4 ships the Engram dossier:
 # reset_embedder, native upsert, empty reads, open retry, and in-driver
 # serving — the daemon hosts reads so `npx tepindb` can inspect a live store.
@@ -23,7 +23,7 @@ getrandom = "0.4"
 sqlite-vec = "0.1.9"
 # History layer at-rest sealing (0.8.4): zstd-then-XChaCha20-Poly1305 over
 # message bodies/titles, key in the OS keystore (file fallback for headless).
-zstd = "0.13"
+zstd = "0.13.6"
 chacha20poly1305 = "0.10"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 base64 = "0.22"
@@ -32,9 +32,9 @@ base64 = "0.22"
 # index leaks no vocabulary.
 hmac = "0.12"
 sha2 = "0.10"
-fastembed = { version = "5.17.2", optional = true }
+fastembed = { version = "5.17.3", optional = true }
 # The NLI layer runs on the same ONNX/tokenizer stack fastembed already
-# links — versions pinned to fastembed 5.17.2's own, so one runtime is built.
+# links — versions pinned to fastembed 5.17.3's own, so one runtime is built.
 ort = { version = "=2.0.0-rc.12", optional = true, default-features = false }
 tokenizers = { version = "0.22.2", optional = true, default-features = false, features = ["onig"] }
 ndarray = { version = "0.17.2", optional = true, default-features = false }

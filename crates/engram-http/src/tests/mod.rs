@@ -22,7 +22,10 @@ pub(super) async fn req(
     uri: &str,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
-    let builder = Request::builder().method(method).uri(uri);
+    let builder = Request::builder()
+        .header("host", "127.0.0.1:8787")
+        .method(method)
+        .uri(uri);
     let request = match body {
         Some(b) => builder
             .header("content-type", "application/json")
@@ -52,5 +55,6 @@ pub(super) fn decision(title: &str, body: &str) -> Value {
 }
 
 mod api;
+mod local;
 mod projects;
 mod surfaces;

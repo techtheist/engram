@@ -184,12 +184,12 @@ verdict it must act on:
 - **Missing code refs** — paths that don't resolve in the repository, caught
   at write time instead of at the next drift scan.
 
-## Secrets never land in the graph
+## What Engram redacts
 
-Every write passes a redaction step inside the store before anything is
-saved. This covers assistant writes, pane edits, imports and history
-transcripts, so no surface can skip it. The secret is replaced with
-`[REDACTED]` and the original is kept nowhere. The step has two layers:
+Engram replaces detected secrets with `[REDACTED]` in note titles, bodies
+and string custom fields. This applies to assistant writes, pane edits and
+imported notes. History text is scrubbed before sealing. Two checks run
+on these fields.
 
 - **Named patterns** catch the shapes secrets actually take:
   - PEM private-key blocks
@@ -204,8 +204,8 @@ transcripts, so no surface can skip it. The secret is replaced with
   separated part on its own, so a model slug like
   `cross-encoder/nli-deberta-v3-small` or a target triple survives.
 
-**What it covers:** note titles, bodies, and string values in custom fields.
-Tags, code refs and edge notes are not scrubbed, so keep secrets out of them.
+**Keep secrets out of task titles, bodies and progress updates.** Those
+fields, tags, code refs and edge notes are stored without redaction.
 
 **To check it yourself**, create a note in the pane whose body contains a
 made-up key, such as `password: hunter2-not-real` or

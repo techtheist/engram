@@ -6,6 +6,31 @@ why, how they find each other and talk, and what happens between the first
 `serve` and the final `stop`. Everything binds `127.0.0.1` — nothing ever
 listens on an external interface.
 
+## Using Engram on a VM or VPS
+
+Run `engram-alpha serve` inside the remote repository. Keep the daemon
+bound to loopback. On your workstation, replace `user@vm` with your SSH
+destination and the **last** port with the port printed by `serve`.
+
+```sh
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:18787:127.0.0.1:8787 user@vm
+```
+
+Leave SSH running and open `http://127.0.0.1:18787/` locally. You can use
+another free local port in place of 18787. An IDE's private TCP forwarding
+also works when it binds only to loopback and gives you a local HTTP URL.
+Run the MCP bridge in the remote workspace so it finds the remote project
+files. Close the tunnel with Ctrl+C when finished.
+
+Engram 0.11.3 rejects public hostnames, LAN addresses and `0.0.0.0`.
+Use a TCP tunnel if a proxy adds the HTTP `Forwarded` header, which
+Engram rejects even on local requests. Any `X-Forwarded-Host` must be local
+and each address in `X-Forwarded-For` must be loopback.
+
+Do not publish the port, share a public preview link or expose the daemon
+through a reverse proxy. A proxy can rewrite the headers the daemon checks.
+Anyone able to reach a connection that looks local can access the graph.
+
 ## The processes
 
 ```

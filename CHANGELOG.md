@@ -3,6 +3,20 @@
 Release notes for Engram Alpha. Each release's section below becomes the
 body of its GitHub Release (draft-release.yml lifts it automatically).
 
+## v0.11.3
+
+### Local access and dependency updates
+
+- The pane, API, event stream and MCP now reject requests with a nonlocal
+  host or an untrusted browser origin. If you run Engram on a VM or VPS,
+  forward the daemon port over SSH and open the local URL. Public URLs
+  and `0.0.0.0` are unsupported.
+- Updated the shared pane's Markdown renderer and HTML sanitizer, the MCP
+  SDK, bundled SQLite and their dependencies. Source builds require Rust
+  1.90 or newer.
+- Dependency checks now run before release drafting, artifact publishing
+  and documentation deployment.
+
 ## v0.11.2
 
 ### Contradictions that only hold through a third note

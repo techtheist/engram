@@ -44,7 +44,7 @@ pub fn streamable_http_service_for(hub: Arc<Hub>, selector: String) -> McpHttpSe
 /// fallback), following `roots/list_changed` (issue #4).
 pub(crate) struct Passthrough {
     pub(crate) state: Arc<BridgeState>,
-    pub(crate) info: rmcp::model::ServerInfo,
+    pub(crate) info: rmcp::model::ServerConfig,
     pub(crate) roots: Option<Arc<RootsBinding>>,
 }
 
@@ -135,7 +135,7 @@ impl rmcp::Service<rmcp::RoleServer> for Passthrough {
             .map_err(proxy_err)
     }
 
-    fn get_info(&self) -> rmcp::model::ServerInfo {
+    fn get_info(&self) -> rmcp::model::ServerConfig {
         self.info.clone()
     }
 }

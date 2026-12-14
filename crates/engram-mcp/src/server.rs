@@ -498,8 +498,8 @@ pub(crate) const RESOURCE_LIST_CAP: usize = 25;
 /// The identity every engram MCP endpoint advertises. Shared by the real
 /// server and the roots-mode bridge, which must answer the stdio initialize
 /// before its upstream exists — same crate, same contract.
-pub(crate) fn engram_server_info() -> ServerInfo {
-    ServerInfo::new(
+pub(crate) fn engram_server_info() -> ServerConfig {
+    ServerConfig::new(
         ServerCapabilities::builder()
             .enable_tools()
             // A bridge that reconnects to a restarted (maybe newer) core
@@ -514,7 +514,7 @@ pub(crate) fn engram_server_info() -> ServerInfo {
 
 #[tool_handler]
 impl ServerHandler for Engram {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         engram_server_info()
     }
 
@@ -544,10 +544,8 @@ impl ServerHandler for Engram {
             .store()
             .recent_nodes(RESOURCE_LIST_CAP)
             .map_err(map_err)?;
-        Ok(ListResourcesResult {
-            meta: None,
-            next_cursor: None,
-            resources: nodes
+        Ok(ListResourcesResult::with_all_items(
+            nodes
                 .into_iter()
                 .map(|n| {
                     Resource::new(format!("engram://node/{}", n.id), n.id.clone())
@@ -559,7 +557,7 @@ impl ServerHandler for Engram {
                         .with_mime_type("application/json")
                 })
                 .collect(),
-        })
+        ))
     }
 
     async fn list_resource_templates(
@@ -567,26 +565,22 @@ impl ServerHandler for Engram {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        Ok(ListResourceTemplatesResult {
-            meta: None,
-            next_cursor: None,
-            resource_templates: vec![
-                ResourceTemplate::new("engram://node/{id}", "node")
-                    .with_title("Engram memory node")
-                    .with_description(
-                        "One memory node with its edges, by id (ids come from search, \
+        Ok(ListResourceTemplatesResult::with_all_items(vec![
+            ResourceTemplate::new("engram://node/{id}", "node")
+                .with_title("Engram memory node")
+                .with_description(
+                    "One memory node with its edges, by id (ids come from search, \
                          the brief, or the pane)",
-                    )
-                    .with_mime_type("application/json"),
-            ],
-        })
+                )
+                .with_mime_type("application/json"),
+        ]))
     }
 
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ReadResourceResult, ErrorData> {
+    ) -> Result<ReadResourceResponse, ErrorData> {
         let Some(id) = request.uri.strip_prefix("engram://node/") else {
             return Err(ErrorData::invalid_params(
                 format!("unknown resource uri: {}", request.uri),
@@ -607,7 +601,8 @@ impl ServerHandler for Engram {
         Ok(ReadResourceResult::new(vec![
             ResourceContents::text(payload.to_string(), request.uri)
                 .with_mime_type("application/json"),
-        ]))
+        ])
+        .into())
     }
 }
 

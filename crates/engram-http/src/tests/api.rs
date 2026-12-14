@@ -433,6 +433,7 @@ async fn brief_returns_markdown_digest() {
     .await;
 
     let request = Request::builder()
+        .header("host", "127.0.0.1:8787")
         .method("GET")
         .uri("/brief?max_chars=2000")
         .body(Body::empty())
@@ -461,6 +462,7 @@ async fn brief_returns_markdown_digest() {
 async fn guide_is_markdown_and_names_only_real_routes() {
     let app = test_app();
     let request = Request::builder()
+        .header("host", "127.0.0.1:8787")
         .method("GET")
         .uri("/guide")
         .body(Body::empty())
@@ -505,6 +507,7 @@ async fn guide_is_markdown_and_names_only_real_routes() {
             continue;
         }
         let request = Request::builder()
+            .header("host", "127.0.0.1:8787")
             .method(method)
             .uri(path)
             .header("content-type", "application/json")
@@ -545,6 +548,7 @@ async fn brief_takes_a_project_selector_and_refuses_an_unknown_one() {
         app.clone()
             .oneshot(
                 Request::builder()
+                    .header("host", "127.0.0.1:8787")
                     .method("GET")
                     .uri(uri)
                     .body(Body::empty())

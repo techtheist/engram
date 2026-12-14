@@ -57,6 +57,9 @@ impl Sandbox {
         c.args(args)
             .current_dir(cwd)
             .env("ENGRAM_HOME", &self.home)
+            // Recovery assertions read info-level events, regardless of the parent shell.
+            .env("RUST_LOG", "info")
+            .env("ENGRAM_MCP_LOG", "1")
             .env("HOME", self.root.join("home"))
             .env("ENGRAM_HTTP_PORT", self.port.to_string())
             .env("ENGRAM_UPDATE_CHECK", "0")
