@@ -227,9 +227,63 @@ fn file_context_ranks_a_batch_once_and_deduplicates_per_session() {
     let first = e.file_context(&paths, Some("one"), 2).unwrap();
     let rest = e.file_context(&paths, Some("one"), 2).unwrap();
     assert_eq!(first.lines().count(), 3);
+    assert!(first.contains("first") && first.contains("second"));
+    assert!(rest.contains("parent"));
     assert_eq!(rest.lines().count(), 2);
     assert!(!first.contains(rest.lines().last().unwrap()));
     assert!(e.file_context(&paths, Some("one"), 2).unwrap().is_empty());
     assert_eq!(first, e.file_context(&paths, Some("two"), 2).unwrap());
     assert_eq!(first, e.file_context(&paths, None, 2).unwrap());
+}
+
+#[test]
+fn file_context_orders_by_specificity_then_trust_and_recency() {
+    let e = engine();
+    let add = |title, refs: &[&str], trust, age| {
+        let mut node = e
+            .store()
+            .add_node(NewNode {
+                code_refs: refs.iter().map(ToString::to_string).collect(),
+                created_at: Some(now() - age),
+                ..new_node(NodeType::Decision, title, "reason")
+            })
+            .unwrap();
+        node.trust_override = Some(trust);
+        e.store().upsert_node(&node).unwrap();
+    };
+    add("broad", &["src"], 1.0, 0);
+    add("near", &["./src/setup/"], 0.9, 0);
+    add("recent", &["src/setup/hooks.rs"], 0.8, 10);
+    add("older", &["src", "./src/setup/hooks.rs"], 0.8, 100);
+    add("trusted", &["src/setup/hooks.rs"], 0.9, 200);
+    add("partial", &["src/set"], 1.0, 0);
+    let hits = e.match_code_refs("src/setup/hooks.rs", 10).unwrap();
+    assert_eq!(
+        hits.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(),
+        ["trusted", "recent", "older", "near", "broad"]
+    );
+}
+
+#[test]
+fn file_context_can_reach_notes_beyond_four_pages() {
+    let mut e = engine();
+    let path = "src/hooks.rs";
+    for i in 0..14 {
+        e.store()
+            .add_node(NewNode {
+                code_refs: vec![path.to_string()],
+                ..new_node(NodeType::Decision, &format!("decision {i}"), "reason")
+            })
+            .unwrap();
+    }
+    let hits = e.match_code_refs(path, 14).unwrap();
+    assert_eq!(hits.len(), 14);
+    for chunk in hits.chunks(3) {
+        let page = e.file_context(&[path], Some("one"), 3).unwrap();
+        assert_eq!(
+            page.lines().skip(1).collect::<Vec<_>>(),
+            chunk.iter().map(brief_line).collect::<Vec<_>>()
+        );
+    }
+    assert!(e.file_context(&[path], Some("one"), 3).unwrap().is_empty());
 }

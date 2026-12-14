@@ -99,9 +99,11 @@ in the left rail with its harness, date and turn count, the conversation
 itself beside it, and **Delete session** for anything that shouldn't have
 been kept.
 
-Since 0.11.3, Engram skips sessions that Codex marks as automated approval
-reviews. Quoting a review in a regular chat still works. Upgrading leaves
-existing history intact. To remove an older review, select it in
+Since 0.11.3, Engram skips automated Codex approval reviews and filters
+injected `AGENTS.md` instructions from new history. The first user message
+supplies the session title. You can still discuss `AGENTS.md` or quote a
+review in a regular chat. Upgrading leaves existing history intact.
+To remove an older session, select it in
 **History** and choose **Delete session**.
 
 ![The History screen: recorded sessions in the left rail, one session's transcript open beside it](../.screenshots/engram-alpha-history-feature.png)

@@ -232,8 +232,11 @@ by `engram-alpha setup`, and in the Claude Code plugin) watches which files
 the assistant reads or edits, and when one is covered by a node's `code_refs`
 it quietly attaches that memory to the session — so a caution about a file
 arrives *because you touched the file*, no matter what anyone searched for.
-The noise controls live server-side: only current, non-stale nodes, ranked by
-trust, capped per read, and never the same node twice in one session.
+Engram considers only current, non-stale notes. An exact file reference
+comes first, followed by the most specific matching directory, then broader
+directories. Within each group, higher trust wins, then newer notes.
+Engram skips notes already delivered in the session before applying the
+per-read limit, so repeated reads can reach the remaining matches.
 
 ### Codex file recall
 
@@ -252,7 +255,9 @@ the `engram` server pointed at your trusted local binary.
 
 This covers common reads such as `cat`, `head`, `tail`, `sed`, `rg` and
 `grep` with explicit filenames, plus patch headers for additions, edits,
-moves and deletions. Directory searches, shell expansions and arbitrary
+moves and deletions. Quoted search patterns such as `rg -n '^jobs:$' ci.yml`
+and `rg 'fn .* ->' src/lib.rs` work. Engram skips commands that use variable
+or command substitution or shell redirection. Directory searches and arbitrary
 scripts can miss. A hook provides context for the next model request.
 It cannot make the assistant reconsider an edit it already submitted.
 

@@ -135,35 +135,69 @@ fn patch_path(root: &Path, path: &Path) -> Option<PathBuf> {
     Some(real)
 }
 
+// Split operators before shlex removes quotes. A quoted pipe is a pattern,
+// and a quoted '>' is literal. Reject the whole event on active expansion
+// or redirection, even if an earlier command looked like a simple read.
+fn literal_commands(command: &str) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut quote = None;
+    let mut chars = command.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            _ if quote == Some(c) => quote = None,
+            _ if quote == Some('\'') => {}
+            '\\' => {
+                chars.next()?;
+            }
+            // A trailing regex anchor in "pattern$" cannot start expansion.
+            '$' if quote == Some('"') && chars.peek().is_some_and(|&(_, c)| c == '"') => {}
+            '$' | '`' => return None,
+            _ if quote.is_some() => {}
+            '\'' | '"' => quote = Some(c),
+            '<' | '>' | '(' | ')' | '#' => return None,
+            ';' | '\n' | '|' | '&' => {
+                let mut end = i + 1;
+                if matches!(c, '|' | '&') && chars.next_if(|&(_, next)| next == c).is_some() {
+                    end += 1;
+                } else if c == '&' {
+                    return None;
+                }
+                if parts.len() < 24 {
+                    parts.push(&command[start..i]);
+                }
+                start = end;
+            }
+            _ => {}
+        }
+    }
+    if parts.len() < 24 {
+        parts.push(&command[start..]);
+    }
+    quote.is_none().then_some(parts)
+}
+
 // Recognize common explicit file reads only. No expansion, shell execution,
 // scanning directories, or attempting to infer paths from command output.
 fn read_commands(root: &Path, cwd: &Path, command: &str, mut add: impl FnMut(&Path, &str)) {
-    if command.len() > 16_384 || command.contains(['$', '`', '<', '>']) {
+    if command.len() > 16_384 {
         return;
     }
-    let Some(words) = shlex::split(&command.replace('\n', " ; ")) else {
+    let Some(parts) = literal_commands(command) else {
         return;
     };
     let mut base = cwd.to_owned();
-    let mut tokens = Vec::with_capacity(words.len());
-    for word in &words {
-        if let Some(last) = word.strip_suffix(';') {
-            if !last.is_empty() {
-                tokens.push(last);
-            }
-            tokens.push(";");
-        } else {
-            tokens.push(word.as_str());
-        }
-    }
-    for part in tokens
-        .split(|w| matches!(*w, "&&" | "||" | "|" | ";"))
-        .take(24)
-    {
-        let Some((name, rest)) = part.split_first() else {
+    for part in parts {
+        let Some(words) = shlex::split(part) else {
+            return;
+        };
+        let Some((name, rest)) = words.split_first() else {
             continue;
         };
-        let mut args = rest.iter().copied().filter(|s| !s.starts_with('-'));
+        let mut args = rest
+            .iter()
+            .map(String::as_str)
+            .filter(|s| !s.starts_with('-'));
         match name.rsplit('/').next().unwrap_or_default() {
             "cd" => {
                 let Some(dir) = args.next() else { return };
@@ -209,6 +243,18 @@ mod tests {
             fs::write(src.join(name), "").unwrap();
         }
         let read = |cmd| file_paths(&root, &root, "Bash", cmd);
+        for cmd in [
+            "rg -n '^jobs:$' src/lib.rs",
+            r#"rg -n "^jobs:$" src/lib.rs"#,
+            "rg -n 'fn .* ->' src/lib.rs",
+            r#"grep "<tag>" src/lib.rs"#,
+            r#"rg "end\$" src/lib.rs"#,
+            "rg '|' src/lib.rs",
+            "rg ';' src/lib.rs",
+            "rg 'a\nb' src/lib.rs",
+        ] {
+            assert_eq!(read(cmd), ["src/lib.rs"], "{cmd}");
+        }
         assert_eq!(
             read("cat 'src/a b.rs'; sed -n '2,5p' src/lib.rs | head -3"),
             ["src/a b.rs", "src/lib.rs"]
@@ -227,6 +273,14 @@ mod tests {
             "cat src",
             "cat 'src/lib.rs",
             "cat $(echo src/lib.rs)",
+            r#"cat "$VARIABLE" src/lib.rs"#,
+            r#"rg "`echo pattern`" src/lib.rs"#,
+            r#"rg "$(echo pattern)" src/lib.rs"#,
+            "cat src/lib.rs > copy",
+            "cat < src/lib.rs",
+            "cat src/lib.rs; cat $VARIABLE",
+            "echo '|' cat src/lib.rs",
+            "echo ok # ; cat src/lib.rs",
             "cat src/missing",
         ] {
             assert!(read(cmd).is_empty(), "{cmd}");

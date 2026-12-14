@@ -540,7 +540,16 @@ fn codex_hook_recalls_file_notes_without_rebinding_or_executing_input() {
         ),
         json!({})
     );
-    let brief = bridge.call(6, "brief", "{}");
+    let search = invoke(
+        6,
+        "PostToolUse",
+        "Bash",
+        "three",
+        "rg -n '^jobs:$' 'example file.rs'",
+    );
+    assert!(search.to_string().contains(title));
+    assert!(!search.to_string().contains("jobs"));
+    let brief = bridge.call(7, "brief", "{}");
     assert!(brief.contains("beta") && !brief.contains(title), "{brief}");
     bridge.kill();
 }

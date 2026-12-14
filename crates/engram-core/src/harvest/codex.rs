@@ -9,9 +9,9 @@
 //! Everything else — `reasoning`, `custom_tool_call(_output)`,
 //! `function_call(_output)`, `event_msg`, `world_state`, `turn_context`,
 //! `developer` messages — is dropped at parse level. Codex also injects
-//! harness scaffolding as user-role messages (`<environment_context>`,
-//! `<user_instructions>`, …); those are machine traffic and dropped by their
-//! leading tag. Guardian approval reviews have their own rollouts. Exclude
+//! harness scaffolding as user-role blocks (environment, AGENTS.md, …).
+//! Filter each block before joining the remaining prose so a mixed message
+//! keeps the user's words. Guardian approval reviews have their own rollouts. Exclude
 //! both sides by session metadata so quoted review text in a chat survives.
 
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
@@ -75,6 +75,13 @@ fn is_scaffolding(text: &str) -> bool {
         || t.starts_with("<user_instructions>")
         || t.starts_with("<turn_context>")
         || t.starts_with("<permissions")
+        || t.strip_prefix("# AGENTS.md instructions for ")
+            .and_then(|rest| rest.split_once('\n'))
+            .is_some_and(|(path, body)| {
+                !path.trim().is_empty()
+                    && body.trim_start().starts_with("<INSTRUCTIONS>")
+                    && body.trim_end().ends_with("</INSTRUCTIONS>")
+            })
 }
 
 impl HistoryAdapter for CodexAdapter {
@@ -180,11 +187,12 @@ impl HistoryAdapter for CodexAdapter {
                             )
                         })
                         .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
+                        .filter(|text| role != Role::User || !is_scaffolding(text))
                         .collect::<Vec<_>>()
                         .join("\n\n")
                 })
                 .unwrap_or_default();
-            if text.trim().is_empty() || (role == Role::User && is_scaffolding(&text)) {
+            if text.trim().is_empty() {
                 continue;
             }
             let ts = v

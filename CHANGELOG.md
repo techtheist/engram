@@ -12,10 +12,14 @@ body of its GitHub Release (draft-release.yml lifts it automatically).
   to files in common shell reads and patches. Run
   `engram-alpha setup --cli codex` again, review the new hooks in Codex
   and reconnect the MCP server. `engram-alpha doctor` checks the wiring.
-- Engram skips Codex's automated approval reviews, including follow-up
-  prompts and reviewer replies. Quoting a review in a normal conversation
-  still works. Previously imported sessions remain until you remove them
-  in **History → Delete session**.
+- File recall in Claude Code and Codex prioritizes exact files, then the
+  closest parent directories. Repeated reads can reach every eligible note,
+  three at a time. Codex also recognizes quoted searches such as
+  `rg -n '^jobs:$' ci.yml` and `rg 'fn .* ->' src/lib.rs`.
+- History skips automated Codex approval reviews and injected `AGENTS.md`
+  instructions. Your own messages still appear, even when Codex includes
+  setup information in the same turn. Previously imported sessions are
+  unchanged.
 
 ### Local access and dependency updates
 

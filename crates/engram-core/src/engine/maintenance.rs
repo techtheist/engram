@@ -183,9 +183,9 @@ impl Engine {
     }
 
     /// Current, non-stale nodes whose `code_refs` name `path` or a directory
-    /// above it (the file-read hook's lookup), strongest trust first.
+    /// above it, most specific match first, then trust and recency.
     pub fn match_code_refs(&self, path: &str, limit: usize) -> Result<Vec<Node>> {
-        self.match_paths(&[path], limit)
+        self.match_paths(&[path], limit, None)
     }
 
     /// Shared HTTP and MCP file recall. Rank a multi-file event in one pass
@@ -197,35 +197,37 @@ impl Engine {
         limit: usize,
     ) -> Result<String> {
         let limit = limit.clamp(1, 10);
-        let hits = self.match_paths(paths, limit * 4)?;
+        let seen = session.and_then(|id| self.refs_seen.get(id));
+        let hits = self.match_paths(paths, limit, seen)?;
         if hits.is_empty() {
             return Ok(String::new());
         }
-        let mut seen = session.map(|id| {
+        if let Some(id) = session {
             if self.refs_seen.len() >= 64 && !self.refs_seen.contains_key(id) {
                 self.refs_seen.clear();
             }
-            self.refs_seen.entry(id.to_owned()).or_default()
-        });
-        let mut out = String::new();
-        for n in hits
-            .iter()
-            .filter(|n| seen.as_mut().is_none_or(|set| set.insert(n.id.clone())))
-            .take(limit)
-        {
-            if out.is_empty() {
-                out = format!(
-                    "Engram memory attached to {} — read before relying on or changing this code:\n",
-                    paths.join(", ")
-                );
-            }
+            self.refs_seen
+                .entry(id.to_owned())
+                .or_default()
+                .extend(hits.iter().map(|n| n.id.clone()));
+        }
+        let mut out = format!(
+            "Engram memory attached to {} — read before relying on or changing this code:\n",
+            paths.join(", ")
+        );
+        for n in &hits {
             out.push_str(&crate::brief_line(n));
             out.push('\n');
         }
         Ok(out)
     }
 
-    fn match_paths(&self, paths: &[&str], limit: usize) -> Result<Vec<Node>> {
+    fn match_paths(
+        &self,
+        paths: &[&str],
+        limit: usize,
+        seen: Option<&std::collections::HashSet<String>>,
+    ) -> Result<Vec<Node>> {
         let paths: Vec<_> = paths
             .iter()
             .map(|p| p.trim().trim_start_matches("./").trim_end_matches('/'))
@@ -234,31 +236,41 @@ impl Engine {
         if paths.is_empty() {
             return Ok(Vec::new());
         }
-        let covers = |r: &str| {
+        // Exact matches tie across files in the same batch. Among directory
+        // matches, count components so long directory names get no bonus.
+        let specificity = |r: &String| {
             let r = r.trim().trim_start_matches("./").trim_end_matches('/');
-            !r.is_empty()
-                && paths.iter().any(|path| {
-                    *path == r
-                        || path
-                            .strip_prefix(r)
-                            .is_some_and(|rest| rest.starts_with('/'))
-                })
+            if r.is_empty() {
+                None
+            } else if paths.contains(&r) {
+                Some((true, 0))
+            } else if paths.iter().any(|path| {
+                path.strip_prefix(r)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            }) {
+                Some((false, r.split('/').count()))
+            } else {
+                None
+            }
         };
-        let mut hits: Vec<Node> = self
+        let mut hits: Vec<_> = self
             .store
             .all_nodes()?
             .into_iter()
-            .filter(|n| {
-                n.valid_until.is_none() && !n.stale && n.code_refs.iter().any(|r| covers(r))
+            .filter(|n| n.valid_until.is_none() && !n.stale && !n.code_refs.is_empty())
+            .filter(|n| !seen.is_some_and(|set| set.contains(&n.id)))
+            .filter_map(|n| {
+                let rank = n.code_refs.iter().filter_map(specificity).max()?;
+                Some((rank, n))
             })
             .collect();
-        hits.sort_by(|a, b| {
-            b.trust
-                .total_cmp(&a.trust)
+        hits.sort_by(|(rank_a, a), (rank_b, b)| {
+            rank_b
+                .cmp(rank_a)
+                .then_with(|| b.trust.total_cmp(&a.trust))
                 .then((b.created_at, &b.id).cmp(&(a.created_at, &a.id)))
         });
-        hits.truncate(limit);
-        Ok(hits)
+        Ok(hits.into_iter().take(limit).map(|(_, n)| n).collect())
     }
 
     /// Current nodes whose path-shaped `code_refs` no longer exist under `root`.

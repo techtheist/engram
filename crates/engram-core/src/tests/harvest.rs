@@ -708,6 +708,62 @@ fn codex_adapter_keeps_prose_and_reads_meta_on_resume() {
 }
 
 #[test]
+fn codex_adapter_filters_injected_blocks_on_start_and_resume() {
+    use crate::harvest::{HistoryAdapter, codex::CodexAdapter};
+    use serde_json::json;
+
+    let file = std::env::temp_dir().join(format!("engram-{}.jsonl", id::new_id()));
+    let adapter = CodexAdapter::new();
+    let message = |role: &str, texts: &[&str]| {
+        let kind = if role == "user" {
+            "input_text"
+        } else {
+            "output_text"
+        };
+        let content: Vec<_> = texts
+            .iter()
+            .map(|text| json!({"type":kind, "text":text}))
+            .collect();
+        json!({"type":"response_item", "payload":{"type":"message", "role":role, "content":content}})
+    };
+    let meta = json!({"type":"session_meta","payload":{"id":"cx","cwd":"/repo"}});
+    let agents =
+        "# AGENTS.md instructions for /repo\n\n<INSTRUCTIONS>\nUse Engram\n</INSTRUCTIONS>";
+    let env = "<environment_context>cwd</environment_context>";
+    let mut rollout = format!("{meta}\n{}\n", message("user", &[agents, env]));
+    std::fs::write(&file, &rollout).unwrap();
+    let (startup, cursor) = adapter.poll(&file, 0).unwrap();
+    assert!(startup.is_empty());
+
+    let question = "# AGENTS.md instructions for /repo\nWhat does this mean?";
+    let quoted = format!("{agents}\nIs this current?");
+    for item in [
+        message("user", &[agents, env]),
+        message("user", &[env, "Read AGENTS.md", agents, "then explain it."]),
+        message("user", &[question]),
+        message("user", &[&quoted]),
+        message("assistant", &[agents]),
+    ] {
+        rollout.push_str(&format!("{item}\n"));
+    }
+    std::fs::write(&file, &rollout).unwrap();
+    for offset in [0, cursor] {
+        let (events, end) = adapter.poll(&file, offset).unwrap();
+        assert_eq!(end, rollout.len() as u64);
+        assert_eq!(
+            events.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            [
+                "Read AGENTS.md\n\nthen explain it.",
+                question,
+                &quoted,
+                agents
+            ]
+        );
+    }
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
 fn codex_adapter_skips_guardian_reviews_on_first_read_and_resume() {
     use crate::harvest::{HistoryAdapter, codex::CodexAdapter};
     use serde_json::json;
