@@ -12,7 +12,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # serving — the daemon hosts reads so `npx tepindb` can inspect a live store.
 # default-features = false — Engram brings its own embedder, never tepin's.
 # tepin-core rides along for ServeMode (not re-exported by the wrapper yet).
-tepindb = { version = "0.4", default-features = false }
+tepindb = { version = "0.5", default-features = false }
 tepin-core = "0.4"
 regex = "1"
 ignore = "0.4"

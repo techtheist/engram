@@ -1009,7 +1009,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sqlite-vec",
- "tepin-core",
+ "tepin-core 0.4.0",
  "tepindb",
  "thiserror",
  "tokenizers",
@@ -3684,21 +3684,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "tepin-embed"
-version = "0.4.0"
+name = "tepin-core"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ed8fa6acaf44b64aa6da2089f00663d835f0622a414b9dbfd5252953037254a"
+checksum = "278f1505480d0f114d3bdbdaafa3efdfa075fec122c02ccd561663b6826aa297"
 dependencies = [
- "tepin-core",
+ "getrandom 0.4.4",
+ "interprocess",
+ "redb",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "tepin-embed"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa97954df033b9a83f81209d7b9b0a2df7096aac5a95a44e02ac0ef321b803a0"
+dependencies = [
+ "tepin-core 0.5.1",
 ]
 
 [[package]]
 name = "tepindb"
-version = "0.4.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01aaa6cc48ea514ea4243738c2d73db8a7c134ddea71e107314ace598b28209f"
+checksum = "7dcbe2c6999ab9cac197374806f3fda18e2e67c104bedc079ae24af54c31418c"
 dependencies = [
- "tepin-core",
+ "tepin-core 0.5.1",
  "tepin-embed",
 ]
 
