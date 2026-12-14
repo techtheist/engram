@@ -99,6 +99,11 @@ in the left rail with its harness, date and turn count, the conversation
 itself beside it, and **Delete session** for anything that shouldn't have
 been kept.
 
+Since 0.11.3, Engram skips sessions that Codex marks as automated approval
+reviews. Quoting a review in a regular chat still works. Upgrading leaves
+existing history intact. To remove an older review, select it in
+**History** and choose **Delete session**.
+
 ![The History screen: recorded sessions in the left rail, one session's transcript open beside it](../.screenshots/engram-alpha-history-feature.png)
 
 Transcripts never enter the graph. They stay a labeled fall-through under

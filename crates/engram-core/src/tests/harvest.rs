@@ -708,6 +708,64 @@ fn codex_adapter_keeps_prose_and_reads_meta_on_resume() {
 }
 
 #[test]
+fn codex_adapter_skips_guardian_reviews_on_first_read_and_resume() {
+    use crate::harvest::{HistoryAdapter, codex::CodexAdapter};
+    use serde_json::json;
+
+    let tmp = std::env::temp_dir().join(format!("engram-guardian-{}", id::new_id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let file = tmp.join("rollout.jsonl");
+    let adapter = CodexAdapter::with_root(tmp.clone());
+    let message = |role: &str, text: &str| {
+        let kind = if role == "user" {
+            "input_text"
+        } else {
+            "output_text"
+        };
+        json!({"type":"response_item", "payload":{
+            "type":"message", "role":role, "content":[{"type":kind, "text":text}]
+        }})
+    };
+    let first = message(
+        "user",
+        "The following is the Codex agent history whose request action you are assessing.",
+    );
+    let delta = message(
+        "user",
+        "The following is the Codex agent history added since your last approval assessment.",
+    );
+    let answer = message("assistant", "Review complete.");
+    for mut payload in [
+        json!({"thread_source":"guardian_review"}),
+        json!({"source":{"subagent":{"other":"guardian"}}}),
+    ] {
+        payload["cwd"] = json!("/repo");
+        payload["id"] = json!("review");
+        let meta = json!({"type":"session_meta", "payload":payload});
+        let initial = format!("{meta}\n{first}\n{answer}\n");
+        std::fs::write(&file, &initial).unwrap();
+        let (events, cursor) = adapter.poll(&file, 0).unwrap();
+        assert!(events.is_empty(), "{events:?}");
+        assert_eq!(cursor, initial.len() as u64);
+
+        let resumed = format!("{initial}{delta}\n{answer}\n");
+        std::fs::write(&file, format!("{resumed}partial")).unwrap();
+        let (events, end) = adapter.poll(&file, cursor).unwrap();
+        assert!(events.is_empty(), "{events:?}");
+        assert_eq!(end, resumed.len() as u64);
+    }
+
+    // A person quoting a review prompt (e.g. reporting this bug) is still a person.
+    let meta = json!({"type":"session_meta", "payload":{
+        "id":"normal", "cwd":"/repo", "thread_source":"user", "source":"vscode"
+    }});
+    std::fs::write(&file, format!("{meta}\n{delta}\n{answer}\n")).unwrap();
+    let (events, _) = adapter.poll(&file, 0).unwrap();
+    assert_eq!(events.len(), 2);
+    std::fs::remove_dir_all(&tmp).ok();
+}
+
+#[test]
 fn gemini_adapter_reads_chats_when_a_routing_fact_exists() {
     use crate::harvest::{HistoryAdapter, Role, gemini::GeminiAdapter};
     let tmp = std::env::temp_dir().join(format!("engram-gemini-{}", id::new_id()));

@@ -11,7 +11,8 @@
 //! `developer` messages — is dropped at parse level. Codex also injects
 //! harness scaffolding as user-role messages (`<environment_context>`,
 //! `<user_instructions>`, …); those are machine traffic and dropped by their
-//! leading tag.
+//! leading tag. Guardian approval reviews have their own rollouts. Exclude
+//! both sides by session metadata so quoted review text in a chat survives.
 
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -42,9 +43,11 @@ impl Default for CodexAdapter {
 }
 
 /// The session identity a rollout's `session_meta` line carries.
+#[derive(Default)]
 struct Meta {
     session_id: Option<String>,
     cwd: Option<PathBuf>,
+    guardian_review: bool,
 }
 
 fn read_meta(v: &serde_json::Value, meta: &mut Meta) {
@@ -52,6 +55,8 @@ fn read_meta(v: &serde_json::Value, meta: &mut Meta) {
         return;
     }
     let Some(p) = v.get("payload") else { return };
+    meta.guardian_review =
+        p["thread_source"] == "guardian_review" || p["source"]["subagent"]["other"] == "guardian";
     if meta.session_id.is_none() {
         meta.session_id = p
             .get("id")
@@ -108,10 +113,7 @@ impl HistoryAdapter for CodexAdapter {
         let start_at = if len < cursor { 0 } else { cursor };
         let mut reader = BufReader::with_capacity(1 << 20, file);
 
-        let mut meta = Meta {
-            session_id: None,
-            cwd: None,
-        };
+        let mut meta = Meta::default();
         // Resuming mid-file (daemon restart): the routing facts live on the
         // FIRST line — read it before seeking to the cursor.
         if start_at > 0 {
@@ -146,6 +148,9 @@ impl HistoryAdapter for CodexAdapter {
             }
             let (start, end) = (offset, offset + n as u64);
             offset = end;
+            if meta.guardian_review {
+                continue; // advance past complete records without decoding review payloads
+            }
             let Ok(v) = serde_json::from_slice::<serde_json::Value>(&line) else {
                 continue;
             };

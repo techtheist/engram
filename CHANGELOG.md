@@ -5,6 +5,13 @@ body of its GitHub Release (draft-release.yml lifts it automatically).
 
 ## v0.11.3
 
+### Codex session history
+
+- Engram skips Codex's automated approval reviews, including follow-up
+  prompts and reviewer replies. Quoting a review in a normal conversation
+  still works. Previously imported sessions remain until you remove them
+  in **History → Delete session**.
+
 ### Local access and dependency updates
 
 - The pane, API, event stream and MCP now reject requests with a nonlocal
