@@ -27,6 +27,10 @@ engram-jetbrains/.signing/
 # Engram local graph (per-repo, personal)
 .engram/
 
+# AI tools
+AGENTS.md
+.codex
+
 # Rust
 /target
 
